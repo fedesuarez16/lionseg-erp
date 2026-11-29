@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { API_URL } from '../api/config';
 import Navbar from './Navbar';
@@ -26,11 +26,14 @@ import {
 const ClientProfile = () => {
   const { clientId } = useParams();
   const navigate = useNavigate();
+  // Permite entrar directo a una pestaña y en modo edición, p. ej. desde
+  // Facturas Programadas: /clients/:id?tab=services&edit=1
+  const [searchParams] = useSearchParams();
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [activeTab, setActiveTab] = useState('info');
+  const [isEditing, setIsEditing] = useState(searchParams.get('edit') === '1');
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'info');
   const [formData, setFormData] = useState({
     name: '',
     email: '',

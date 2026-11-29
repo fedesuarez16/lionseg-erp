@@ -7,6 +7,7 @@ import Sidebar from './components/SideBar'; // Import the Sidebar component
 import GeneradorFacturas from './components/GeneradorFacturas';
 import NewInvoice from './components/NewInvoice';
 import TotalIncome from './components/TotalIncome';
+import FacturasProgramadas from './components/FacturasProgramadas';
 
 function App() {
   return (
@@ -21,6 +22,7 @@ function App() {
             <Route path="/clients/:clientId" element={<ClientProfile />} />
             <Route path="/facturas" element={<GeneradorFacturas />} />
             <Route path="/factura-nueva" element={<TotalIncome />} />
+            <Route path="/facturas-programadas" element={<FacturasProgramadas />} />
 
             {/* New routes based on Sidebar */}
             

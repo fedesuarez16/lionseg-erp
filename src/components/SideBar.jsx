@@ -42,7 +42,12 @@ const Sidebar = () => {
             <li className="border-b border-gray-700">
               <Link to="/facturas" className="block text-white hover:bg-gray-700 p-4 transition-colors duration-300">
                 Lista de Facturas
-              </Link> 
+              </Link>
+            </li>
+            <li className="border-b border-gray-700">
+              <Link to="/facturas-programadas" className="block text-white hover:bg-gray-700 p-4 transition-colors duration-300">
+                Facturas Programadas
+              </Link>
             </li>
             <li className="border-b border-gray-700">
               <Link to="/factura-nueva" className="block text-white hover:bg-gray-700 p-4 transition-colors duration-300">
