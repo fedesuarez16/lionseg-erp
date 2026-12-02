@@ -8,12 +8,12 @@ import { faPlus, faUser, faEnvelope, faPhone, faCalendar, faFileInvoice, faClipb
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
 import { formatFecha } from '../utils/date';
 import { periodoDe, nombreMes, facturaDelMes, ESTADO_WHATSAPP } from '../utils/facturacion';
+import { API_URL } from '../api/config';
 
 // Se calculan al cargar la página: alcanza, nadie deja el panel abierto de un
 // mes para el otro.
 const periodoActual = periodoDe();
 const mesActual = nombreMes();
-import { API_URL } from '../api/config';
 
 const ClientList = () => {
   const [clients, setClients] = useState([]);
