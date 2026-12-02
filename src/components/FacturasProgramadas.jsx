@@ -16,6 +16,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { API_URL } from '../api/config';
 import { formatFecha } from '../utils/date';
+import { periodoDe, nombreMes as nombreMesEnCurso, facturaDelMes, ESTADO_WHATSAPP } from '../utils/facturacion';
 
 // Vista PREVIA (solo interfaz). Todavía no hay cron, endpoint ni persistencia:
 // la secuencia vive en el estado local y se pierde al recargar.
@@ -64,34 +65,6 @@ const sumarDias = (fecha, dias) => {
 // El ciclo se cargó a mano: 'mensual', 'Mensual', 'MENSUAL', 'Mensual ' o vacío.
 const normalizarCiclo = (ciclo) => (ciclo || '').trim().toLowerCase() || 'mensual';
 
-// --- Facturación del mes en curso (misma regla que el backend) ---
-const TIME_ZONE = 'America/Argentina/Buenos_Aires';
-
-// 'YYYY-MM' del mes en hora argentina.
-const periodoDe = (fecha) => {
-  const partes = new Intl.DateTimeFormat('en-CA', {
-    timeZone: TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(fecha);
-  const get = (tipo) => partes.find((p) => p.type === tipo).value;
-  return `${get('year')}-${get('month')}`;
-};
-
-// Cuenta como facturada en el mes si la hizo el cron para ese período, o si
-// se generó a mano (botón "Enviar Factura") durante ese mes.
-const esDelPeriodo = (factura, periodo) => {
-  if (factura.periodo) return factura.periodo === periodo;
-  return Boolean(factura.registrationDate) && periodoDe(new Date(factura.registrationDate)) === periodo;
-};
-
-const ESTADO_WHATSAPP = {
-  accepted: { texto: 'WhatsApp enviando', clase: 'text-gray-500' },
-  sent: { texto: 'WhatsApp enviado', clase: 'text-gray-600' },
-  delivered: { texto: 'WhatsApp entregado', clase: 'text-green-700' },
-  read: { texto: 'WhatsApp leído', clase: 'text-green-700' },
-  failed: { texto: 'WhatsApp falló', clase: 'text-red-600' },
-};
 
 const normalizarTexto = (t) =>
   (t || '').toString().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -364,11 +337,8 @@ const FacturasProgramadas = () => {
   }, []);
 
   const fechaEnvio = useMemo(() => proximoPrimeroDeMes(), []);
-  const periodoActual = useMemo(() => periodoDe(new Date()), []);
-  const nombreMesActual = useMemo(
-    () => new Date().toLocaleDateString('es-AR', { timeZone: TIME_ZONE, month: 'long' }),
-    []
-  );
+  const periodoActual = useMemo(() => periodoDe(), []);
+  const nombreMesActual = useMemo(() => nombreMesEnCurso(), []);
   const seguimientos = [...secuencia].filter((p) => p.tipo === 'seguimiento').sort((a, b) => a.dias - b.dias);
 
   const programadas = useMemo(
@@ -377,10 +347,6 @@ const FacturasProgramadas = () => {
         .filter((c) => c.state !== 'inactivo' && (c.services || []).length > 0)
         .map((c) => {
           const servicios = c.services.map((s) => ({ ...s, ciclo: normalizarCiclo(s.invoiceCycle) }));
-          // La más reciente del mes, si hay más de una.
-          const delMes = (c.invoiceLinks || [])
-            .filter((f) => esDelPeriodo(f, periodoActual))
-            .sort((a, b) => new Date(b.registrationDate || 0) - new Date(a.registrationDate || 0))[0];
           return {
             id: c._id,
             nombre: c.name,
@@ -388,15 +354,7 @@ const FacturasProgramadas = () => {
             servicios,
             total: servicios.reduce((acc, s) => acc + (Number(s.price) || 0), 0),
             tieneCicloNoMensual: servicios.some((s) => s.ciclo !== 'mensual'),
-            facturaMes: delMes
-              ? {
-                  fecha: delMes.registrationDate,
-                  total: delMes.total,
-                  origen: delMes.periodo ? 'Automática' : 'Manual',
-                  pagada: delMes.state === 'paid',
-                  whatsapp: delMes.whatsapp?.status,
-                }
-              : null,
+            facturaMes: facturaDelMes(c, periodoActual),
           };
         })
         .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '')),

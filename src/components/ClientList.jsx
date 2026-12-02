@@ -7,6 +7,12 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlus, faUser, faEnvelope, faPhone, faCalendar, faFileInvoice, faClipboard } from '@fortawesome/free-solid-svg-icons';
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
 import { formatFecha } from '../utils/date';
+import { periodoDe, nombreMes, facturaDelMes, ESTADO_WHATSAPP } from '../utils/facturacion';
+
+// Se calculan al cargar la página: alcanza, nadie deja el panel abierto de un
+// mes para el otro.
+const periodoActual = periodoDe();
+const mesActual = nombreMes();
 import { API_URL } from '../api/config';
 
 const ClientList = () => {
@@ -91,6 +97,18 @@ const ClientList = () => {
       return;
     }
 
+    // Evita facturar dos veces el mismo mes por un clic de más.
+    const yaFacturada = facturaDelMes(clientData, periodoActual);
+    if (
+      yaFacturada &&
+      !window.confirm(
+        `A ${clientData.name} ya se le facturó en ${mesActual} (el ${formatFecha(yaFacturada.fecha)}).\n\n` +
+          '¿Querés generar OTRA factura igual?'
+      )
+    ) {
+      return;
+    }
+
     setProcessingClient(clientId);
 
     const clientPhone = clientData.phoneNumber;
@@ -117,7 +135,7 @@ const ClientList = () => {
       // Construir la lista de servicios y montos
       const serviciosLista = clientData.services.map(servicio => `- ${servicio.producto}: $${servicio.price}`).join('\n');
 
-      const mensajeWhatsApp = `Hola ${clientName}, Te enviamos la factura correspondiente al mes actual: https://storage.cloud.google.com/lionseg2/facturas/${facturaLink}
+      const mensajeWhatsApp = `Hola ${clientName}, Te enviamos la factura correspondiente al mes actual: https://storage.googleapis.com/lionseg2/facturas/${facturaLink}
 
 *Detalles de la factura:*
 ${serviciosLista}
@@ -143,7 +161,7 @@ Recorda pagar antes de los 7 dias para no recibir recargos. Luego de transferir 
   // Generar esqueletos de carga
   const loadingSkeletons = Array(8).fill(0).map((_, index) => (
     <tr key={`skeleton-${index}`} className="animate-pulse">
-      <td colSpan="7" className="border-t border-b border-gray-200 px-4 py-4">
+      <td colSpan="8" className="border-t border-b border-gray-200 px-4 py-4">
         <div className="h-6 bg-gray-200 rounded-md"></div>
       </td>
     </tr>
@@ -161,7 +179,10 @@ Recorda pagar antes de los 7 dias para no recibir recargos. Luego de transferir 
           </h2>
           <div className="flex items-center">
             <span className="text-sm text-gray-500 mr-2">
-              {clients.length} clientes en total
+              {clients.length} clientes en total ·{' '}
+              <span className="text-green-700 font-medium">
+                {clients.filter((c) => facturaDelMes(c, periodoActual)).length} facturados en {mesActual}
+              </span>
             </span>
           </div>
         </div>
@@ -171,40 +192,46 @@ Recorda pagar antes de los 7 dias para no recibir recargos. Luego de transferir 
             <table className="w-full divide-y divide-gray-200 table-fixed">
               <thead className="bg-gray-50">
                 <tr>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[18%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[16%]">
                     <span className="flex items-center">
                       <FontAwesomeIcon icon={faUser} className="text-gray-400 mr-1" />
                       Nombre
                     </span>
                   </th>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[15%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[12%]">
                     <span className="flex items-center">
                       <FontAwesomeIcon icon={faClipboard} className="text-gray-400 mr-1" />
                       CUIL/CUIT
                     </span>
                   </th>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[18%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[15%]">
                     <span className="flex items-center">
                       <FontAwesomeIcon icon={faEnvelope} className="text-gray-400 mr-1" />
                       Email
                     </span>
                   </th>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[12%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[11%]">
                     <span className="flex items-center">
                       <FontAwesomeIcon icon={faPhone} className="text-gray-400 mr-1" />
                       Teléfono
                     </span>
                   </th>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[10%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[9%]">
                     <span className="flex items-center">
                       <FontAwesomeIcon icon={faCalendar} className="text-gray-400 mr-1" />
                       Registro
                     </span>
                   </th>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[12%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[13%]">
+                    <span className="flex items-center">
+                      <FontAwesomeIcon icon={faFileInvoice} className="text-gray-400 mr-1" />
+                      Este mes
+                    </span>
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[10%]">
                     Estado
                   </th>
-                  <th scope="col" className="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-[15%]">
+                  <th scope="col" className="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-[14%]">
                     Acciones
                   </th>
                 </tr>
@@ -223,40 +250,46 @@ Recorda pagar antes de los 7 dias para no recibir recargos. Luego de transferir 
             <table className="w-full divide-y divide-gray-200 table-fixed">
               <thead className="bg-gray-50">
                 <tr>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[18%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[16%]">
                     <span className="flex items-center">
                       <FontAwesomeIcon icon={faUser} className="text-gray-400 mr-1" />
                       Nombre
                     </span>
                   </th>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[15%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[12%]">
                     <span className="flex items-center">
                       <FontAwesomeIcon icon={faClipboard} className="text-gray-400 mr-1" />
                       CUIL/CUIT
                     </span>
                   </th>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[18%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[15%]">
                     <span className="flex items-center">
                       <FontAwesomeIcon icon={faEnvelope} className="text-gray-400 mr-1" />
                       Email
                     </span>
                   </th>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[12%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[11%]">
                     <span className="flex items-center">
                       <FontAwesomeIcon icon={faPhone} className="text-gray-400 mr-1" />
                       Teléfono
                     </span>
                   </th>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[10%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[9%]">
                     <span className="flex items-center">
                       <FontAwesomeIcon icon={faCalendar} className="text-gray-400 mr-1" />
                       Registro
                     </span>
                   </th>
-                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[12%]">
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[13%]">
+                    <span className="flex items-center">
+                      <FontAwesomeIcon icon={faFileInvoice} className="text-gray-400 mr-1" />
+                      Este mes
+                    </span>
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[10%]">
                     Estado
                   </th>
-                  <th scope="col" className="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-[15%]">
+                  <th scope="col" className="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-[14%]">
                     Acciones
                   </th>
                 </tr>
@@ -289,6 +322,26 @@ Recorda pagar antes de los 7 dias para no recibir recargos. Luego de transferir 
                     <td className="px-3 py-3 text-sm whitespace-nowrap">
                       <span className="text-gray-600">{formatFecha(client.creationDate)}</span>
                     </td>
+                    <td className="px-3 py-3 text-xs whitespace-nowrap">
+                      {(() => {
+                        const f = facturaDelMes(client, periodoActual);
+                        if (!f) {
+                          return <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-600">Pendiente</span>;
+                        }
+                        const wa = f.whatsapp && ESTADO_WHATSAPP[f.whatsapp];
+                        return (
+                          <div title={`${f.origen} · ${f.pagada ? 'Pagada' : 'Impaga'}${wa ? ` · ${wa.texto}` : ''}`}>
+                            <span className="px-2 py-1 rounded-full bg-green-100 text-green-800 font-medium">
+                              Facturada {formatFecha(f.fecha).slice(0, 5)}
+                            </span>
+                            <div className="mt-1 text-gray-500">
+                              {f.origen}
+                              {f.pagada && <span className="text-green-700"> · Pagada</span>}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </td>
                     <td className="px-3 py-3 text-sm whitespace-nowrap">
                       <select
                         value={client.state}
@@ -307,10 +360,19 @@ Recorda pagar antes de los 7 dias para no recibir recargos. Luego de transferir 
                       </select>
                     </td>
                     <td className="px-3 py-3 text-sm whitespace-nowrap text-center">
-                      <button 
-                        onClick={() => generarFactura(client._id)} 
+                      <button
+                        onClick={() => generarFactura(client._id)}
                         disabled={processingClient === client._id}
-                        className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 shadow-sm transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                        title={
+                          facturaDelMes(client, periodoActual)
+                            ? `Ya se facturó en ${mesActual}: generar otra factura la duplica`
+                            : undefined
+                        }
+                        className={`inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white focus:outline-none focus:ring-2 focus:ring-offset-2 shadow-sm transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${
+                          facturaDelMes(client, periodoActual)
+                            ? 'bg-gray-400 hover:bg-gray-500 focus:ring-gray-400'
+                            : 'bg-green-600 hover:bg-green-700 focus:ring-green-500'
+                        }`}
                       >
                         {processingClient === client._id ? (
                           <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
